@@ -11,6 +11,8 @@ body{background:#f7f7f7;color:#222;}
 /*===== index.html 日程页样式 =====*/
 .yin_schedule_header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;}
 .yin_coach_name{font-size:22px;font-weight:bold;}
+/*卡卡教练可点击，跳转KK教练问答页*/
+.yin_coach_link{text-decoration:none;color:inherit;}
 .yin_header_right{display:flex;gap:20px;font-size:22px;}
 .yin_greet_text{padding:0 20px 20px;}
 .yin_greet_text p{font-size:16px;color:#555;margin-bottom:8px;}

@@ -827,3 +827,13 @@ d:/高级网页设计/modelscope-guide.html 请改CSS到这个文件可以用的
 将 d:/高级网页设计/24002120605-尹清华-三·四级项目 强覆盖提交到github。
 
 **执行说明/执行计划：** 该文件夹为 Keep 运动三级项目（含用户重建的 backend 骨架与 rag-chat、knowledge-manage 等新页面）。提交前用 check-ignore 确认 backend/.env（含 API Key）、node_modules、.trae-html-share-packages 均被忽略规则排除，随后 git add 整个文件夹、复查暂存清单、提交并推送 github master。
+
+---
+
+## 2026-11-28 22:10:57 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+d:/高级网页设计/24002120605-尹清华-三·四级项目/index.html 请让index的卡卡教练可以点击跳转KK教练问答页。
+
+**执行说明/执行计划：** 将日程页顶部「卡卡教练 ▾」包进 <a class="yin_coach_link" href="rag-chat.html">，并在 css/style.css 追加 .yin_coach_link 样式（继承颜色、去下划线），外观不变、点击跳转 KK 教练问答页。
