@@ -75,7 +75,11 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const API = 'http://127.0.0.1:8605/api/ai';
+  // API地址自适应：部署后走当前域名，本地双击打开走 127.0.0.1:8605
+  const API = (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8605') + '/api/ai';
+  // Supabase 直连（publishable 公开密钥，仅只读列表兜底，安全）
+  const SB_URL = 'https://szwrnexdnnhzjpdjqplz.supabase.co/rest/v1';
+  const SB_KEY = 'sb_publishable_CUBEHvkdTVxc_HpmVqLyJg_bu5-OV1K';
   const fileInput = document.getElementById('fileInput');
   const uploadBtn = document.getElementById('uploadBtn');
   const chosenName = document.getElementById('chosenName');
@@ -137,27 +141,37 @@
     return { 0: '待解析', 1: '解析中', 2: '解析完成', 3: '解析失败' }[s] || '未知';
   }
 
-  // 加载文档列表
+  // 加载文档列表：优先后端；后端不可用时直连 Supabase 只读兜底
   async function loadList() {
     try {
       const resp = await fetch(API + '/docList');
       const json = await resp.json();
       if (json.code !== 0) { docList.innerHTML = '<div class="empty">加载失败：' + json.msg + '</div>'; return; }
-      const data = json.data || [];
-      if (!data.length) { docList.innerHTML = '<div class="empty">知识库暂无文档，快上传第一份吧</div>'; return; }
-      docList.innerHTML = data.map(d => `
-        <div class="doc-item">
-          <div class="doc-icon">${d.file_type === 'pdf' ? '📕' : '📄'}</div>
-          <div class="doc-info">
-            <div class="doc-name">${escapeHtml(d.file_name)}</div>
-            <div class="doc-sub">ID:${d.id} ｜ ${new Date(d.upload_time).toLocaleString('zh-CN')} ｜
-              <span class="st st-${d.parse_status}">${stText(d.parse_status)}</span></div>
-          </div>
-          <button class="del-btn" onclick="delDoc(${d.id})">删除</button>
-        </div>`).join('');
+      renderList(json.data || [], false);
     } catch (e) {
+      // 后端未启动：直连 Supabase 只读展示（删除/上传不可用）
+      try {
+        const resp = await fetch(`${SB_URL}/knowledge_doc?select=id,file_name,file_type,parse_status,upload_time&order=id.desc`, {
+          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+        });
+        if (resp.ok) { renderList(await resp.json(), true); return; }
+      } catch (e2) { /* 直连也失败 */ }
       docList.innerHTML = '<div class="empty">网络错误，请确认后端已启动（8605端口）</div>';
     }
+  }
+
+  function renderList(data, readOnly) {
+    if (!data.length) { docList.innerHTML = '<div class="empty">知识库暂无文档，快上传第一份吧</div>'; return; }
+    docList.innerHTML = data.map(d => `
+      <div class="doc-item">
+        <div class="doc-icon">${d.file_type === 'pdf' ? '📕' : '📄'}</div>
+        <div class="doc-info">
+          <div class="doc-name">${escapeHtml(d.file_name)}</div>
+          <div class="doc-sub">ID:${d.id} ｜ ${new Date(d.upload_time).toLocaleString('zh-CN')} ｜
+            <span class="st st-${d.parse_status}">${stText(d.parse_status)}</span>${readOnly ? ' ｜ <span style="color:#d18f00">只读模式(后端未启动)</span>' : ''}</div>
+        </div>
+        <button class="del-btn" onclick="delDoc(${d.id})">删除</button>
+      </div>`).join('');
   }
 
   // 删除文档

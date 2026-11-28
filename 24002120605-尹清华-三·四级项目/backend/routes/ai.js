@@ -13,6 +13,11 @@ const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 const { PDFParse } = require('pdf-parse');
 
+// Node 20 等无原生 WebSocket 的环境：用 ws 包兜底（supabase realtime 需要）
+if (typeof global.WebSocket === 'undefined') {
+  global.WebSocket = require('ws');
+}
+
 // ---------- 环境变量 ----------
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,7 +41,14 @@ const fail = (res, msg = 'fail', data = null) => res.json({ code: 1, msg, data }
 
 // ---------- 文件上传配置（pdf/txt） ----------
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  destination: (req, file, cb) => {
+    try {
+      fs.mkdirSync(UPLOAD_DIR, { recursive: true }); // 目录缺失时自动创建（云端容器也安全）
+      cb(null, UPLOAD_DIR);
+    } catch (e) {
+      cb(e); // 云端只读文件系统等场景：交给错误处理，不影响其他接口
+    }
+  },
   filename: (req, file, cb) => {
     // 时间戳前缀 + 清洗后的原始文件名，避免重名覆盖
     const safeName = Buffer.from(file.originalname, 'latin1').toString('utf8').replace(/[\\/:*?"<>|]/g, '_');
@@ -94,7 +106,13 @@ async function parseFile(filePath, ext) {
 // 读取所有文档的切片
 function loadAllChunks() {
   const all = [];
-  for (const f of fs.readdirSync(UPLOAD_DIR)) {
+  let files = [];
+  try {
+    files = fs.readdirSync(UPLOAD_DIR);
+  } catch (e) {
+    return all; // 上传目录不存在（如云端容器首次启动）时返回空
+  }
+  for (const f of files) {
     if (f.endsWith('.chunks.json')) {
       try {
         const json = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, f), 'utf-8'));

@@ -10,12 +10,18 @@ const cors = require('cors');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 
+// Node 20 等无原生 WebSocket 的环境：用 ws 包兜底（supabase realtime 需要）
+if (typeof global.WebSocket === 'undefined') {
+  global.WebSocket = require('ws');
+}
+
 const app = express();
 
 // ---------- 环境变量 ----------
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const PORT = process.env.SERVER_PORT || 8605;
+// 云端部署注入 PORT，本地使用 .env 的 SERVER_PORT
+const PORT = process.env.PORT || process.env.SERVER_PORT || 8605;
 
 // ---------- 初始化 Supabase 客户端（密钥全部来自 .env，禁止硬编码） ----------
 let supabase = null;
@@ -35,7 +41,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ---------- 静态托管根目录前端页面（index.html 等） ----------
+// ---------- 静态托管前端页面 ----------
+// 本地：托管项目根目录（backend 上一级）；云端部署：托管 backend 目录下的 public/
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, '..')));
 
 // ---------- 挂载路由 ----------

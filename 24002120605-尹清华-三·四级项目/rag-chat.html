@@ -84,13 +84,42 @@
 </div>
 
 <script>
-  const API = 'http://127.0.0.1:8605/api/ai';
+  // API地址自适应：部署后走当前域名，本地双击打开走 127.0.0.1:8605
+  const API = (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8605') + '/api/ai';
+  // Supabase 离线问答缓存（publishable 公开密钥，仅用于只读查询，安全）
+  const SB_URL = 'https://szwrnexdnnhzjpdjqplz.supabase.co/rest/v1';
+  const SB_KEY = 'sb_publishable_CUBEHvkdTVxc_HpmVqLyJg_bu5-OV1K';
+  let qaCache = []; // [{question, keywords, answer, source}]
+
   const chatBox = document.getElementById('chatBox');
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('sendBtn');
 
   // 会话id持久化：同一浏览器刷新后继续同一会话
   let sessionId = localStorage.getItem('kk_rag_session_id') || null;
+
+  // 页面加载即拉取离线问答缓存（后续提问无需后端即可秒答）
+  (async function loadCache() {
+    try {
+      const resp = await fetch(`${SB_URL}/qa_cache?select=question,keywords,answer,source`, {
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+      });
+      if (resp.ok) qaCache = await resp.json();
+    } catch (e) { /* 缓存拉取失败不影响后端问答 */ }
+  })();
+
+  // 缓存匹配：问题命中缓存关键词最多的一条
+  function matchCache(text) {
+    let best = null, bestScore = 0;
+    for (const item of qaCache) {
+      let score = 0;
+      (item.keywords || '').split(',').forEach(k => {
+        if (k.trim() && text.includes(k.trim())) score++;
+      });
+      if (score > bestScore) { best = item; bestScore = score; }
+    }
+    return best;
+  }
 
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -129,7 +158,7 @@
     if (el) el.remove();
   }
 
-  // 发送消息 → 后端RAG问答
+  // 发送消息：先查离线缓存秒答，未命中再走后端RAG
   async function send() {
     const text = input.value.trim();
     if (!text || sendBtn.disabled) return;
@@ -137,8 +166,18 @@
     addMsg('user', text);
     input.value = '';
     setSending(true);
-    addLoading();
 
+    // ① 离线缓存命中 → 无需后端，直接回答
+    const hit = matchCache(text);
+    if (hit) {
+      addMsg('assistant', hit.answer, ['⚡离线秒答 · ' + (hit.source || '知识库')]);
+      setSending(false);
+      input.focus();
+      return;
+    }
+
+    // ② 未命中 → 请求后端RAG问答
+    addLoading();
     try {
       const resp = await fetch(API + '/ragChat', {
         method: 'POST',
@@ -156,7 +195,7 @@
       }
     } catch (e) {
       removeLoading();
-      addMsg('assistant', '网络错误，请确认后端已启动（8605端口）。');
+      addMsg('assistant', '这个问题暂时无法回答：知识库缓存未收录，且后端未启动（本地部署请先运行 node app.js）。');
     }
     setSending(false);
     input.focus();
