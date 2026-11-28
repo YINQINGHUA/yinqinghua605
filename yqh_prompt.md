@@ -807,3 +807,23 @@ swiper-task里面的ai提示词也是全部内容
 d:/高级网页设计/modelscope-guide.html 请改CSS到这个文件可以用的地方。
 
 **执行说明/执行计划：** 该页引用的 css/yqh_modelscope.css 原本只在子工程 yinqinghua-24002120605/frontend/css/ 里，复制到根目录 css/ 供其使用；页面引用的截图 images/yqh_ms_token_guide.png 同样从子工程复制到根目录 images/；顶栏 / 与 /essay-grading.html 两个绝对路径链接改为 index.html 返回首页与魔搭平台外链。
+
+---
+
+## 2026-11-28 21:08:15 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+当前项目为keep运动三级项目，根目录存在index.html、sport.html等原有前端页面，不要修改原有页面。请帮我生成完整项目骨架：1.在项目根目录新建backend文件夹（app.js、.env、package.json、routes/ai.js、upload、yuan_interface.md、yuan_database.md、yuanlei_prompt.md）；2.项目根目录新建.gitignore文件；.env 填硅基流动与MySQL配置（端口8605）；yuan_database.md 写建表SQL并补充至少8条测试插入示例数据；yuan_interface.md 预留接口文档表头；yuanlei_prompt.md 只写一行标题；完成后只生成文件，不要写业务接口代码。
+
+**执行说明/执行计划：** 在 24002120605-尹清华-三·四级项目/ 下新建 backend/（app.js 仅含 dotenv+express 骨架与端口监听、routes/ai.js 仅路由占位与 TODO 注释、package.json 声明依赖、.env 按给定配置填入、upload/.gitkeep 保留目录）与三份 yuan_*.md 文档（数据库文档含建表 SQL+12 条测试数据、接口文档仅表头、提示词记录仅标题）；项目根新建 .gitignore 排除 backend/.env、node_modules、upload/* 等；原有前端页面未改动。
+
+---
+
+## 2026-11-28 22:03:37 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+将 d:/高级网页设计/24002120605-尹清华-三·四级项目 强覆盖提交到github。
+
+**执行说明/执行计划：** 该文件夹为 Keep 运动三级项目（含用户重建的 backend 骨架与 rag-chat、knowledge-manage 等新页面）。提交前用 check-ignore 确认 backend/.env（含 API Key）、node_modules、.trae-html-share-packages 均被忽略规则排除，随后 git add 整个文件夹、复查暂存清单、提交并推送 github master。

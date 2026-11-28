@@ -1,0 +1,183 @@
+<!--
+学号：________
+姓名：________
+页面：Keep H5 知识库管理页 knowledge-manage.html
+说明：原生HTML/CSS/JS，所有请求走后端 http://127.0.0.1:8605，不直接访问Supabase/硅基API
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keep-知识库管理</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #262a33; }
+    .wrap { max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: 40px; }
+
+    /* 顶栏 */
+    .header { background: #14161f; color: #fff; padding: 18px 20px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .header .back { color: #cfd3dc; text-decoration: none; font-size: 20px; }
+    .header .title { font-size: 17px; font-weight: 600; }
+    .header .to-chat { color: #9fe66e; text-decoration: none; font-size: 13px; }
+
+    /* 上传区 */
+    .upload-card { background: #fff; margin: 14px; border-radius: 14px; padding: 22px 18px; text-align: center; box-shadow: 0 1px 4px rgba(20,22,31,.06); }
+    .upload-icon { font-size: 34px; }
+    .upload-card p.tip { font-size: 13px; color: #8b90a0; margin: 8px 0 14px; }
+    .upload-card .pick-btn { display: inline-block; background: #9fe66e; color: #173300; font-weight: 600; font-size: 14px; padding: 10px 26px; border-radius: 20px; cursor: pointer; border: none; }
+    .upload-card input[type=file] { display: none; }
+    .upload-card .chosen { font-size: 13px; color: #262a33; margin-top: 12px; word-break: break-all; }
+    .upload-card .submit-btn { display: block; width: 100%; margin-top: 14px; padding: 11px 0; border: none; border-radius: 10px; background: #14161f; color: #fff; font-size: 15px; cursor: pointer; }
+    .upload-card .submit-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* 列表 */
+    .list-title { margin: 6px 20px 10px; font-size: 15px; font-weight: 600; }
+    .doc-item { background: #fff; margin: 0 14px 10px; border-radius: 12px; padding: 13px 15px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(20,22,31,.05); }
+    .doc-icon { width: 42px; height: 42px; border-radius: 10px; background: #eef4e6; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .doc-info { flex: 1; min-width: 0; }
+    .doc-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .doc-sub { font-size: 12px; color: #8b90a0; margin-top: 4px; }
+    .st { padding: 1px 8px; border-radius: 10px; font-size: 11px; }
+    .st-0 { background: #f0f1f4; color: #8b90a0; }
+    .st-1 { background: #fff6e0; color: #d18f00; }
+    .st-2 { background: #e6f7d9; color: #3e8a12; }
+    .st-3 { background: #fde3e3; color: #d34a4a; }
+    .del-btn { border: none; background: #fdecec; color: #d34a4a; font-size: 12px; padding: 7px 13px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
+
+    .toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(20,22,31,.9); color: #fff; font-size: 13px; padding: 9px 18px; border-radius: 18px; display: none; z-index: 99; }
+    .empty { text-align: center; color: #8b90a0; font-size: 13px; padding: 40px 0; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <!--顶栏-->
+  <div class="header">
+    <a class="back" href="index.html">‹</a>
+    <div class="title">知识库管理</div>
+    <a class="to-chat" href="rag-chat.html">去问答 ›</a>
+  </div>
+
+  <!--上传区-->
+  <div class="upload-card">
+    <div class="upload-icon">📤</div>
+    <p class="tip">上传健身知识文档（仅支持 PDF / TXT，≤10MB）<br>上传后自动解析切片，供KK教练RAG问答使用</p>
+    <label class="pick-btn" for="fileInput">选择文件</label>
+    <input type="file" id="fileInput" accept=".pdf,.txt">
+    <div class="chosen" id="chosenName"></div>
+    <button class="submit-btn" id="uploadBtn" disabled>上传并解析</button>
+  </div>
+
+  <!--文档列表-->
+  <div class="list-title">已上传文档</div>
+  <div id="docList"><div class="empty">加载中...</div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = 'http://127.0.0.1:8605/api/ai';
+  const fileInput = document.getElementById('fileInput');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const chosenName = document.getElementById('chosenName');
+  const docList = document.getElementById('docList');
+  const toast = document.getElementById('toast');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2200);
+  }
+
+  // 选择文件：前端先校验扩展名（后端还会再校验）
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files[0];
+    if (!f) { chosenName.textContent = ''; uploadBtn.disabled = true; return; }
+    const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase();
+    if (ext !== '.pdf' && ext !== '.txt') {
+      showToast('仅支持 pdf / txt 文件');
+      fileInput.value = '';
+      chosenName.textContent = '';
+      uploadBtn.disabled = true;
+      return;
+    }
+    chosenName.textContent = '已选择：' + f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）';
+    uploadBtn.disabled = false;
+  });
+
+  // 上传 → 后端解析切片入库
+  uploadBtn.addEventListener('click', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = '上传解析中...';
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      const resp = await fetch(API + '/uploadDoc', { method: 'POST', body: fd });
+      const json = await resp.json();
+      if (json.code === 0) {
+        showToast('上传成功：' + json.data.fileName + '，切出 ' + json.data.chunkCount + ' 个知识片段');
+        fileInput.value = '';
+        chosenName.textContent = '';
+        loadList();
+      } else {
+        showToast('上传失败：' + json.msg);
+      }
+    } catch (e) {
+      showToast('网络错误，请确认后端已启动（8605端口）');
+    }
+    uploadBtn.textContent = '上传并解析';
+    uploadBtn.disabled = !fileInput.files.length;
+  });
+
+  // 状态码转文字
+  function stText(s) {
+    return { 0: '待解析', 1: '解析中', 2: '解析完成', 3: '解析失败' }[s] || '未知';
+  }
+
+  // 加载文档列表
+  async function loadList() {
+    try {
+      const resp = await fetch(API + '/docList');
+      const json = await resp.json();
+      if (json.code !== 0) { docList.innerHTML = '<div class="empty">加载失败：' + json.msg + '</div>'; return; }
+      const data = json.data || [];
+      if (!data.length) { docList.innerHTML = '<div class="empty">知识库暂无文档，快上传第一份吧</div>'; return; }
+      docList.innerHTML = data.map(d => `
+        <div class="doc-item">
+          <div class="doc-icon">${d.file_type === 'pdf' ? '📕' : '📄'}</div>
+          <div class="doc-info">
+            <div class="doc-name">${escapeHtml(d.file_name)}</div>
+            <div class="doc-sub">ID:${d.id} ｜ ${new Date(d.upload_time).toLocaleString('zh-CN')} ｜
+              <span class="st st-${d.parse_status}">${stText(d.parse_status)}</span></div>
+          </div>
+          <button class="del-btn" onclick="delDoc(${d.id})">删除</button>
+        </div>`).join('');
+    } catch (e) {
+      docList.innerHTML = '<div class="empty">网络错误，请确认后端已启动（8605端口）</div>';
+    }
+  }
+
+  // 删除文档
+  async function delDoc(id) {
+    if (!confirm('确定删除该文档吗？本地文件与知识片段将一并删除。')) return;
+    try {
+      const resp = await fetch(API + '/docDelete?id=' + id, { method: 'DELETE' });
+      const json = await resp.json();
+      showToast(json.code === 0 ? '删除成功' : '删除失败：' + json.msg);
+      if (json.code === 0) loadList();
+    } catch (e) {
+      showToast('网络错误，请确认后端已启动（8605端口）');
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  loadList();
+</script>
+</body>
+</html>
