@@ -847,3 +847,33 @@ d:/高级网页设计/24002120605-尹清华-三·四级项目/index.html 请让i
 d:/高级网页设计/24002120605-尹清华-三·四级项目 提交github。
 
 **执行说明/执行计划：** 用户在 Keep 三四级项目继续开发了后端（app.js、routes/ai.js、依赖清单）与 rag-chat.html、knowledge-manage.html 两页。提交前扫描 diff 确认无硬编码 API Key（backend/.env 仍被忽略），随后 git add 该文件夹、提交并推送 github master。
+
+---
+
+## 2026-11-30 14:08:33 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+在项目根目录新建文件夹 supabase/functions/rag-server，在 rag-server 内部新建 index.ts 作为云端函数入口，实现原有后端全部接口能力（uploadDoc/docList/docDelete/ragChat），从 Supabase 函数环境变量读密钥，统一响应格式，沿用 system 提示词，不写本地文件读写逻辑，输出部署命令，不改动原有前端页面。（前一条"改纯前端版"需求已被本条中断替代）
+
+**执行说明/执行计划：** 新建 supabase/functions/rag-server/index.ts（Deno）：npm:@supabase/supabase-js@2 操作三张表、npm:unpdf 云端解析 PDF；因 Edge Function 无磁盘，切片由原 .chunks.json 本地文件改为 knowledge_doc.chunks JSONB 列（需 ALTER TABLE）；uploadDoc 同时兼容 multipart 与 JSON base64；检索/提示词/响应格式与 routes/ai.js 一比一迁移；输出 supabase login/link/functions deploy/secrets set 部署命令。
+
+---
+
+## 2026-11-30 14:11:00 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+修改根目录下 knowledge-manage.html 和 rag-chat.html：删除全部对 http://127.0.0.1:8605 的请求；删除"只读模式(后端未启动)"全套检测逻辑；所有fetch请求改为调用 Supabase Edge Function 地址（保留 /api/ai/* 路径后缀）；保留原有UI与交互；所有请求、响应 console.log 打印控制台用于实验截图取证；index.html 跳转链接不变，原有 keep 项目页面完全不动。
+
+**执行说明/执行计划：** 两页 API 常量统一改为 https://szwrnexdnnhzjpdjqplz.supabase.co/functions/v1/rag-server/api/ai；rag-chat 删除离线缓存（qa_cache 直连、matchCache、缓存命中分支）与"后端未启动"兜底文案；knowledge-manage 删除 Supabase REST 只读兜底与 readOnly 渲染；每个请求/响应加 console.log（[rag-chat]/[kb-manage] 前缀）；上传仍走 multipart（云端函数已兼容）。Grep 复查无 127.0.0.1/8605/只读模式/node app.js 残留。
+
+---
+
+## 2026-12-02 13:40:23 | 模型：GLM-5.3-Flash
+
+**提示词：**
+
+提交到github d:/高级网页设计/24002120605-尹清华-三·四级项目。
+
+**执行说明/执行计划：** 本次唯一改动为用户在 backend/routes/ai.js 的 callLLM 中新增两处 console.log（请求 messages 数组与模型完整回答，供 Trae 控制台日志面板截图取证）。已扫描 diff 确认无 API Key，提交并推送 github master。

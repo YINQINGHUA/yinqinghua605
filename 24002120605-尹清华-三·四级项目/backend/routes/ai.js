@@ -142,6 +142,11 @@ function retrieveTop3(query) {
 
 // 调用硅基流动 LLM
 async function callLLM(systemPrompt, userMessage) {
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userMessage }
+  ];
+  console.log('[ai] 请求体：', messages); //发给硅基流动完整messages数组，标准stdout，Trae控制台日志面板可见
   const resp = await fetch(`${LLM_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -150,18 +155,16 @@ async function callLLM(systemPrompt, userMessage) {
     },
     body: JSON.stringify({
       model: LLM_MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userMessage }
-      ]
+      messages
     })
   });
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`LLM调用失败 HTTP ${resp.status}: ${errText.slice(0, 300)}`);
   }
-  const json = await resp.json();
-  return json.choices[0].message.content;
+  const data = await resp.json();
+  console.log('[ai] 模型返回：', data.choices[0].message.content); //模型完整回答文本，标准stdout，Trae控制台日志面板可见
+  return data.choices[0].message.content;
 }
 
 // ============================================================
@@ -311,3 +314,4 @@ router.post('/ragChat', async (req, res) => {
 });
 
 module.exports = router;
+
